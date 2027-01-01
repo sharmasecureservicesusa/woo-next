@@ -1,6 +1,6 @@
-import fetch from 'node-fetch';
-
 import { ApolloClient, ApolloLink, InMemoryCache, createHttpLink } from "@apollo/client";
+
+import { GRAPHQL_URL } from "../constants/urls";
 
 /**
  * Middleware operation
@@ -10,7 +10,7 @@ export const middleware = new ApolloLink( ( operation, forward ) => {
 	/**
 	 * If session data exist in local storage, set value as session header.
 	 */
-	const session = ( process.browser ) ?  localStorage.getItem( "woo-session" ) : null;
+	const session = ( typeof window !== 'undefined' ) ?  localStorage.getItem( "woo-session" ) : null;
 
 	if ( session ) {
 		operation.setContext( ( { headers = {} } ) => ( {
@@ -32,6 +32,11 @@ export const middleware = new ApolloLink( ( operation, forward ) => {
 export const afterware = new ApolloLink( ( operation, forward ) => {
 
 	return forward( operation ).map( response => {
+
+		if ( typeof window === 'undefined' ) {
+			return response;
+		}
+
 		/**
 		 * Check for session header and update session in local storage accordingly.
 		 */
@@ -62,10 +67,23 @@ export const afterware = new ApolloLink( ( operation, forward ) => {
 // Apollo GraphQL client.
 const client = new ApolloClient({
 	link: middleware.concat( afterware.concat( createHttpLink({
-		uri: `${process.env.NEXT_PUBLIC_WORDPRESS_URL}/graphql`,
-		fetch: fetch
+		uri: GRAPHQL_URL
 	}) ) ),
 	cache: new InMemoryCache(),
+	/**
+	 * Keep one-off queries out of the normalised cache.
+	 *
+	 * `getStaticProps` and `getServerSideProps` reach for this same module, so
+	 * anything they cache during a build is still there when the page renders
+	 * in that process — putting data into the prerendered HTML that the browser
+	 * cannot reproduce on its first render, which breaks hydration. `query` is
+	 * only used for that server-side fetching; components use `useQuery`, which
+	 * reads `watchQuery` and keeps its cache.
+	 */
+	defaultOptions: {
+		query: { fetchPolicy: 'no-cache' },
+		watchQuery: { fetchPolicy: 'cache-first' },
+	},
 });
 
 export default client;

@@ -1,3 +1,7 @@
+body {
+  width: 100%;
+}
+
 .product {
   img {
     width: 100%;
@@ -80,12 +84,6 @@
 .woo-next-cart-total-container {
   max-height: 200px;
   height: 100%;
-}
-
-.woo-next-checkout-form {
-  label {
-    display: block;
-  }
 }
 
 .main-title {
